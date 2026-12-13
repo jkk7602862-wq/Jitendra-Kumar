@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Attendance & Salary Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --bg: #f8fafc;
+      --text: #0f172a;
+    }
+    body { background-color: var(--bg); color: var(--text); font-family: sans-serif; }
+    .nav-active { border-bottom: 2px solid var(--primary); color: var(--primary); font-weight: bold; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 16px; margin-bottom: 16px; }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- TOP HEADER -->
+  <header class="bg-indigo-700 text-white p-4 shadow-md sticky top-0 z-50 flex justify-between items-center">
+    <div>
+      <h1 class="text-lg font-bold">Staff Attendance Manager</h1>
+      <p id="sub-header" class="text-xs text-indigo-200">On-Grid Component Store</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="login-status-badge" class="bg-indigo-600 px-2.5 py-1 rounded-full text-xs font-semibold">Guest</span>
+      <button onclick="logout()" id="logout-btn" class="hidden text-sm p-1 hover:text-indigo-200" title="Logout"><i class="fa fa-right-from-bracket"></i></button>
+      <button onclick="openModal('admin-modal')" class="text-sm p-1 hover:text-indigo-200"><i class="fa fa-gear"></i></button>
+    </div>
+  </header>
+
+  <!-- MONTH / DATA SELECTOR BAR -->
+  <div class="bg-white px-4 py-2 border-b border-gray-200 flex justify-between items-center">
+    <select id="month-select" onchange="switchMonth(this.value)" class="p-2 border rounded-md text-sm font-medium focus:ring-2 focus:ring-indigo-500 bg-white">
+      <option value="">Data Loading...</option>
+    </select>
+    <button onclick="syncData()" id="sync-btn" class="text-xs bg-gray-100 p-2 rounded text-gray-700 hover:bg-gray-200 flex items-center gap-1">
+      <i class="fa fa-refresh"></i> <span>Sync</span>
+    </button>
+  </div>
+
+  <!-- AUTH SCREEN (IF NOT LOGGED IN) -->
+  <div id="auth-screen" class="p-4 max-w-sm mx-auto mt-10">
+    <div class="card p-6">
+      <h2 class="text-xl font-bold text-gray-800 mb-1">Welcome</h2>
+      <p class="text-xs text-gray-500 mb-6">Enter your 4-digit Passcode to access records</p>
+      <div class="grid grid-cols-4 gap-2 mb-6" id="pin-container">
+        <input type="password" maxlength="1" id="p1" class="pin-input w-full h-12 text-center text-xl font-bold border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <input type="password" maxlength="1" id="p2" class="pin-input w-full h-12 text-center text-xl font-bold border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <input type="password" maxlength="1" id="p3" class="pin-input w-full h-12 text-center text-xl font-bold border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <input type="password" maxlength="1" id="p4" class="pin-input w-full h-12 text-center text-xl font-bold border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      </div>
+      <button onclick="verifyPin()" class="w-full bg-indigo-600 text-white font-semibold py-3 rounded-lg hover:bg-indigo-700 transition">Login</button>
+      <p class="mt-4 text-center text-xs text-gray-400">Default Staff PINs: 1111 - 6666 | Master: 1234</p>
+    </div>
+  </div>
+
+  <!-- MAIN APP CONTAINER (HIDDEN BEFORE LOGIN) -->
+  <div id="app-container" class="hidden">
+
+    <!-- SUMMARY CARDS (Top Row) -->
+    <div class="p-4 grid grid-cols-2 gap-3">
+      <div class="card bg-white p-4 rounded-xl shadow border-l-4 border-emerald-500">
+        <p class="text-xs text-gray-400 uppercase">Present Days</p>
+        <p id="stat-presents" class="text-2xl font-bold text-gray-800">0</p>
+      </div>
+      <div class="card bg-white p-4 rounded-xl shadow border-l-4 border-amber-500">
+        <p class="text-xs text-gray-400 uppercase">Overtime (OT)</p>
+        <p id="stat-ot" class="text-2xl font-bold text-gray-800">0.0 hrs</p>
+      </div>
+      <div class="card bg-white p-4 rounded-xl shadow border-l-4 border-indigo-500 col-span-2">
+        <p class="text-xs text-gray-400 uppercase">Estimated Month Salary</p>
+        <p id="stat-salary" class="text-3xl font-bold text-indigo-600">₹0</p>
+      </div>
+    </div>
+
+    <!-- MAIN INTERACTIVE CONTENT AREA -->
+    <div id="app-content-area" class="p-4 pt-1 space-y-4">
+      <!-- Dynamic views will render here -->
+    </div>
+
+  </div>
+
+  <!-- BOTTOM NAVBAR -->
+  <nav id="bottom-nav" class="hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 grid grid-cols-3 text-center text-xs font-medium py-3 z-50">
+    <button onclick="switchTab('staff')" id="nav-staff" class="nav-active py-1"><i class="fa fa-users block text-base mb-0.5"></i>Staff</button>
+    <button onclick="switchTab('sheet')" id="nav-sheet" class="py-1"><i class="fa fa-calendar block text-base mb-0.5"></i>Monthly Sheet</button>
+    <button onclick="switchTab('salary')" id="nav-salary" class="py-1"><i class="fa fa-wallet block text-base mb-0.5"></i>Salary Math</button>
+  </nav>
+
+  <!-- ADMIN / SETTINGS MODAL -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl w-full max-w-md p-6 max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-gray-800">Admin Controls</h3>
+        <button onclick="closeModal('admin-modal')" class="text-gray-400 hover:text-gray-600"><i class="fa fa-xmark"></i></button>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Master PIN (Default: 1234)</label>
+          <input type="password" id="master-pin-input" class="w-full p-2 border rounded text-sm" placeholder="Enter new Master PIN">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Google Apps Script Web App URL</label>
+          <input type="url" id="sheet-url-input" class="w-full p-2 border rounded text-xs text-gray-600" disabled>
+        </div>
+        <div class="flex justify-end gap-2 pt-4 border-t">
+          <button onclick="closeModal('admin-modal')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded text-sm">Close</button>
+          <button onclick="saveAdminSettings()" class="px-4 py-2 bg-indigo-600 text-white rounded text-sm">Save & Sync</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyCADY6WcsF9Q-ESemWssIlcchctZkAwGAlQldkUS5Qm_lCQ1Gplx3fYXgEZGmMlXZX/exec";
+
+    let state = {
+      user: null,
+      isAdmin: false,
+      activeTab: 'staff',
+      selectedMonth: '',
+      months: [],
+      data: {}
+    };
+
+    let staffProfiles = [
+      { id: "1111", empId: "FPSGN280", name: "SACHIN BHATI", designation: "STORE-INCHARGE", payroll: "On Roll" },
+      { id: "2222", empId: "FPSGN991", name: "JITENDRA KUMAR", designation: "Store-Executive", payroll: "On Roll" },
+      { id: "3333", empId: "FPSGN1659", name: "NITESH KUMAR", designation: "HELPER", payroll: "On Roll" },
+      { id: "4444", empId: "M50819", name: "Vivekkumar (Sr.)", designation: "S/o Prakash Singh", payroll: "Off Roll" },
+      { id: "5555", empId: "AK3900310", name: "Arjun Kumar Sharma", designation: "HELPER", payroll: "Off Roll" },
+      { id: "6666", empId: "M52364", name: "Vivekkumar (Jr.)", designation: "S/o Veer Singh", payroll: "Off Roll" }
+    ];
+
+    function getStoredConfig(empId) {
+      return JSON.parse(localStorage.getItem('config_' + empId) || '{"salary":15000,"otRate":75}');
+    }
+    function saveStoredConfig(empId, cfg) {
+      localStorage.setItem('config_' + empId, JSON.stringify(cfg));
+    }
+
+    // Auto-advance PIN inputs with shift
+    document.querySelectorAll('.pin-input').forEach((input, index) => {
+      input.addEventListener('input', (e) => {
+        // Only allow digits
+        e.target.value = e.target.value.replace(/[^0-9]/g, '');
+        if (e.target.value.length === 1 && index < 3) {
+          document.querySelectorAll('.pin-input')[index + 1].focus();
+        }
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && e.target.value.length === 0 && index > 0) {
+          document.querySelectorAll('.pin-input')[index - 1].focus();
+        }
+      });
+    });
+
+    function verifyPin(targetPin = null) {
+      let pin = targetPin;
+      if (!pin) {
+        pin = Array.from(document.querySelectorAll('.pin-input')).map(i => i.value).join('');
+      } else {
+        // Populate inputs visually if auto-logging in
+        const inputs = document.querySelectorAll('.pin-input');
+        pin.split('').forEach((char, idx) => {
+          if (inputs[idx]) inputs[idx].value = char;
+        });
+      }
+
+      if (!pin || pin.length < 4) return;
+
+      if (pin === (localStorage.getItem('master_pin') || '1234')) {
+        state.isAdmin = true;
+        state.user = { name: "MASTER ADMIN", isAdmin: true };
+        document.getElementById('login-status-badge').innerText = "MASTER";
+        localStorage.setItem('saved_staff_pin', pin);
+        showAuthSuccess();
+        return;
+      }
+
+      let profile = staffProfiles.find(s => s.id === pin);
+      if (profile) {
+        state.isAdmin = false;
+        state.user = profile;
+        document.getElementById('login-status-badge').innerText = profile.name;
+        localStorage.setItem('saved_staff_pin', pin);
+        showAuthSuccess();
+      } else {
+        if (!targetPin) alert("Invalid PIN. Please try again.");
+      }
+    }
+
+    function showAuthSuccess() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-container').classList.remove('hidden');
+      document.getElementById('bottom-nav').classList.remove('hidden');
+      document.getElementById('logout-btn').classList.remove('hidden');
+      render();
+    }
+
+    function logout() {
+      localStorage.removeItem('saved_staff_pin');
+      state.user = null;
+      state.isAdmin = false;
+      document.querySelectorAll('.pin-input').forEach(i => i.value = '');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('app-container').classList.add('hidden');
+      document.getElementById('bottom-nav').classList.add('hidden');
+      document.getElementById('logout-btn').classList.add('hidden');
+      document.getElementById('login-status-badge').innerText = "Guest";
+    }
+
+    async function syncData() {
+      const btn = document.getElementById('sync-btn');
+      btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Loading...';
+      try {
+        const res = await fetch(GOOGLE_SCRIPT_URL);
+        const json = await res.json();
+        if (json.status === 'success' && json.months && json.months.length > 0) {
+          state.months = json.months;
+          state.data = json.data || {};
+          
+          let select = document.getElementById('month-select');
+          select.innerHTML = '';
+          state.months.forEach(m => {
+            select.add(new Option(m, m));
+          });
+          if (!state.selectedMonth || !state.data[state.selectedMonth]) {
+            state.selectedMonth = state.months[0];
+          } else {
+            select.value = state.selectedMonth;
+          }
+          render();
+        } else {
+          alert("No data found in connected Sheet. Please check your Script.");
+        }
+      } catch (err) {
+        console.error("Fetch error:", err);
+        alert("Fetch error. Check console.");
+      } finally {
+        btn.innerHTML = '<i class="fa fa-refresh"></i> Sync';
+      }
+    }
+
+    function switchMonth(val) {
+      state.selectedMonth = val;
+      render();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('#bottom-nav button').forEach(b => b.classList.remove('nav-active'));
+      document.getElementById('nav-' + tab).classList.add('nav-active');
+      render();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function saveAdminSettings() {
+      let mp = document.getElementById('master-pin-input').value;
+      if (mp) localStorage.setItem('master_pin', mp);
+      closeModal('admin-modal');
+      alert("Settings saved!");
+    }
+
+    function render() {
+      if (!state.user) return;
+
+      const area = document.getElementById('app-content-area');
+      area.innerHTML = '';
+
+      let targetEmpList = state.isAdmin ? staffProfiles : staffProfiles.filter(s => s.id === state.user.id);
+      let monthData = state.data[state.selectedMonth] || [];
+
+      let totalPresents = 0;
+      let totalOT = 0;
+      let totalCalcSalary = 0;
+
+      targetEmpList.forEach(emp => {
+        let cfg = getStoredConfig(emp.id);
+        let empRecord = monthData.find(m => m.empId === emp.empId || m.name === emp.name);
+        
+        let pCount = 0;
+        let otHours = 0;
+
+        if (empRecord && empRecord.records) {
+          Object.values(empRecord.records).forEach(r => {
+            if (r.status === 'D' || r.status === 'PRESENT') pCount++;
+            otHours += (r.ot || 0);
+          });
+          otHours += (empRecord.totalOT || 0);
+        }
+
+        totalPresents += pCount;
+        totalOT += otHours;
+        totalCalcSalary += (cfg.salary + (otHours * cfg.otRate));
+      });
+
+      document.getElementById('stat-presents').innerText = totalPresents;
+      document.getElementById('stat-ot').innerText = totalOT.toFixed(1) + ' hrs';
+      
+      let displaySalary = state.isAdmin ? totalCalcSalary : (getStoredConfig(state.user.id).salary + (totalOT * getStoredConfig(state.user.id).otRate));
+      document.getElementById('stat-salary').innerText = '₹' + Math.round(displaySalary).toLocaleString();
+
+      if (state.activeTab === 'staff') {
+        renderStaffTab(targetEmpList, monthData);
+      } else if (state.activeTab === 'sheet') {
+        renderSheetTab(targetEmpList, monthData);
+      } else if (state.activeTab === 'salary') {
+        renderSalaryTab(targetEmpList, monthData);
+      }
+    }
+
+    function renderStaffTab(empList, monthData) {
+      const container = document.getElementById('app-content-area');
+      
+      empList.forEach(emp => {
+        let cfg = getStoredConfig(emp.id);
+        let empRecord = monthData.find(m => m.empId === emp.empId || m.name === emp.name);
+        
+        let pCount = 0;
+        let aCount = 0;
+        let lCount = 0;
+        let otHours = 0;
+
+        if (empRecord && empRecord.records) {
+          Object.values(empRecord.records).forEach(r => {
+            if (r.status === 'D') pCount++;
+            else if (r.status === 'A') aCount++;
+            else if (r.status === 'L') lCount++;
+            otHours += (r.ot || 0);
+          });
+          otHours += (empRecord.totalOT || 0);
+        }
+
+        const estSalary = Math.round(cfg.salary + (otHours * cfg.otRate));
+
+        let card = document.createElement('div');
+        card.className = 'card bg-white p-4 shadow mb-4';
+        card.innerHTML = `
+          <div class="flex justify-between items-start border-b pb-2 mb-3">
+            <div>
+              <h3 class="font-bold text-gray-900">${emp.name}</h3>
+              <p class="text-xs text-gray-500">${emp.designation} • ${emp.payroll}</p>
+            </div>
+            <span class="text-xs font-semibold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded">${emp.empId}</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2 text-center text-xs mb-3">
+            <div class="bg-gray-50 p-2 rounded"><span class="block text-gray-400">Present</span><strong class="text-emerald-600">${pCount}</strong></div>
+            <div class="bg-gray-50 p-2 rounded"><span class="block text-gray-400">Absent</span><strong class="text-red-500">${aCount}</strong></div>
+            <div class="bg-gray-50 p-2 rounded"><span class="block text-gray-400">Leave</span><strong class="text-amber-500">${lCount}</strong></div>
+            <div class="bg-gray-50 p-2 rounded"><span class="block text-gray-400">OT Hrs</span><strong class="text-indigo-600">${otHours}</strong></div>
+          </div>
+          <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded text-sm">
+            <span class="text-gray-600">Calculated Salary:</span>
+            <strong class="text-indigo-600">₹${estSalary.toLocaleString()}</strong>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function renderSheetTab(empList, monthData) {
+      const container = document.getElementById('app-content-area');
+      let tableWrap = document.createElement('div');
+      tableWrap.className = 'card overflow-x-auto';
+      
+      let html = <table class="w-full text-left text-xs"><thead><tr class="border-b"><th class="pb-2">Staff</th>;
+      for(let d=1; d<=31; d++) html += <th class="pb-2 px-1 text-center">${d}</th>;
+      html += </tr></thead><tbody class="divide-y">;
+
+      empList.forEach(emp => {
+        let empRecord = monthData.find(m => m.empId === emp.empId || m.name === emp.name);
+        html += <tr class="hover:bg-gray-50"><td class="py-2.5 font-bold truncate max-w-[100px]">${emp.name.split(' ')[0]}</td>;
+        for(let d=1; d<=31; d++) {
+          let status = '-';
+          let styleClass = 'text-gray-300';
+          if(empRecord && empRecord.records && empRecord.records[d]) {
+            let r = empRecord.records[d];
+            if(r.status) {
+              status = r.status;
+              if(r.status === 'D') styleClass = 'text-emerald-600 font-bold';
+              else if(r.status === 'A') styleClass = 'text-red-500 font-bold';
+              else styleClass = 'text-amber-500 font-bold';
+            }
+          }
+          html += <td class="text-center px-1 py-2.5 ${styleClass}">${status}</td>;
+        }
+        html += </tr>;
+      });
+
+      html += </tbody></table>;
+      tableWrap.innerHTML = html;
+      container.appendChild(tableWrap);
+    }
+
+    function renderSalaryTab(empList, monthData) {
+      const container = document.getElementById('app-content-area');
+
+      empList.forEach(emp => {
+        let cfg = getStoredConfig(emp.id);
+        let empRecord = monthData.find(m => m.empId === emp.empId || m.name === emp.name);
+        let otHours = 0;
+        if(empRecord && empRecord.records) {
+          Object.values(empRecord.records).forEach(r => otHours += (r.ot || 0));
+          otHours += (empRecord.totalOT || 0);
+        }
+
+        let card = document.createElement('div');
+        card.className = 'card bg-white p-4 shadow mb-4';
+        card.innerHTML = `
+          <h3 class="font-bold text-gray-900 mb-3">${emp.name} Salary Settings</h3>
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Monthly Salary (₹)</label>
+              <input type="number" value="${cfg.salary}" onchange="updateCfg('${emp.id}', 'salary', this.value)" class="w-full p-2 border rounded text-sm focus:ring-1 focus:ring-indigo-500">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-500 mb-1">Hourly OT Rate (₹)</label>
+              <input type="number" value="${cfg.otRate}" onchange="updateCfg('${emp.id}', 'otRate', this.value)" class="w-full p-2 border rounded text-sm focus:ring-1 focus:ring-indigo-500">
+            </div>
+          </div>
+          <div class="flex justify-between items-center border-t pt-3 text-sm">
+            <span class="text-gray-500">Total OT Recorded: <strong>${otHours.toFixed(1)} hrs</strong></s
